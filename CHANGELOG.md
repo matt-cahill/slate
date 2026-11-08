@@ -13,6 +13,9 @@ macOS Tahoe refresh (macOS 13+, Universal arm64/x86_64).
 - Config files must be owned by the user and not writable by others.
 - Config changes require user approval, remembered in the keychain.
 
+Fixed:
+- `down` screen reference targets the screen below instead of screen 0.
+
 ## 1.0.25
 
 Updates to javascript configs
