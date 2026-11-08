@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5A1E00000000000000B00102 /* TestSlateConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00101 /* TestSlateConfig.m */; };
 		5A1E00000000000000B00002 /* TestScreenWrapper.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00001 /* TestScreenWrapper.m */; };
 		5A1E0000000000000000F003 /* TestJSConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0000000000000000F002 /* TestJSConfig.m */; };
 		3AA7D09116A6ED1200C81A67 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3AA7D09016A6ED1200C81A67 /* WebKit.framework */; };
@@ -109,6 +110,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5A1E00000000000000B00101 /* TestSlateConfig.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestSlateConfig.m; sourceTree = "<group>"; };
 		5A1E00000000000000B00001 /* TestScreenWrapper.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestScreenWrapper.m; sourceTree = "<group>"; };
 		5A1E0000000000000000F001 /* TestJSConfig.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TestJSConfig.h; sourceTree = "<group>"; };
 		5A1E0000000000000000F002 /* TestJSConfig.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestJSConfig.m; sourceTree = "<group>"; };
@@ -351,6 +353,7 @@
 				3BA1BA5B162DD7190026774E /* TestMathUtils.m */,
 				5A1E0000000000000000F001 /* TestJSConfig.h */,
 				5A1E0000000000000000F002 /* TestJSConfig.m */,
+				5A1E00000000000000B00101 /* TestSlateConfig.m */,
 				5A1E00000000000000B00001 /* TestScreenWrapper.m */,
 				3BA1BA6C162F51760026774E /* TestShellUtils.h */,
 				3BA1BA6D162F51760026774E /* TestShellUtils.m */,
@@ -776,6 +779,7 @@
 				3BA1BA58162DD3630026774E /* TestNSString+Levenshtein.m in Sources */,
 				3BA1BA5C162DD7190026774E /* TestMathUtils.m in Sources */,
 				5A1E0000000000000000F003 /* TestJSConfig.m in Sources */,
+				5A1E00000000000000B00102 /* TestSlateConfig.m in Sources */,
 				5A1E00000000000000B00002 /* TestScreenWrapper.m in Sources */,
 				3BA1BA62162DDFEF0026774E /* TestExpressionPoint.m in Sources */,
 				3BA1BA65162E01A30026774E /* TestStringTokenizer.m in Sources */,
