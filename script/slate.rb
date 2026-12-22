@@ -21,15 +21,9 @@ DMG_ICON = File.join(BASE_DIR, APP_NAME, 'icon.icns')
 DMG_BACKGROUND = File.join(BUILD_DIR, 'dmg_background.png')
 FTP_HOST = 'www.ninjamonkeysoftware.com'
 FTP_DIR = 'slate'
-WEB_HOST = 'www.ninjamonkeysoftware.com/slate'
 ARCHIVE_SIZE_THRESHOLD = 800000
-ARCHIVE_MIME_TYPE = 'application/x-gzip'
-APPCAST_FILENAME = 'appcast.xml'
-APPCAST_SIZE_THRESHOLD = 800
 RELEASE_NOTES_FILENAME = 'VERSION'
 RELEASE_NOTES_SIZE_THRESHOLD = 5000
-SPARKLE_FRAMEWORK = 'Sparkle.framework'
-RELAUNCH = 'relaunch'
 CREATE_DMG = File.join(SCRIPT_DIR, "create-dmg", "create-dmg")
 DMG_STAGING_DIR = File.join(BUILD_DIR, "dmg_staging")
 README_MD_NAME = "README.md"
@@ -47,7 +41,6 @@ def clean
   Dir.glob("#{BUILD_DIR}/*.json").each { |f| File.delete(f) }
   Dir.glob("#{RELEASE_DIR}/*.tar.gz").each { |f| File.delete(f) }
   Dir.glob("#{RELEASE_DIR}/VERSION").each { |f| File.delete(f) }
-  Dir.glob("#{RELEASE_DIR}/*.xml").each { |f| File.delete(f) }
 end
 
 def usage
@@ -94,8 +87,6 @@ def dmgify
   Dir.mkdir(DMG_STAGING_DIR)
   FileUtils.cp_r File.join(RELEASE_DIR, APP_FILE), File.join(DMG_STAGING_DIR, APP_FILE)
   File.new(File.join(DMG_STAGING_DIR, APP_FILE, "Contents", "MacOS", APP_NAME)).chmod(0755)
-  File.new(File.join(DMG_STAGING_DIR, APP_FILE, "Contents", "Frameworks", SPARKLE_FRAMEWORK, "Sparkle")).chmod(0755)
-  File.new(File.join(DMG_STAGING_DIR, APP_FILE, "Contents", "Frameworks", SPARKLE_FRAMEWORK, "Resources", RELAUNCH)).chmod(0755)
   File.open(README_TXT, 'w') { |f| f.write("Please visit http://github.com/jigish/slate") }
 
   FileUtils.rm_rf(File.join(RELEASE_DIR, DMG_FILE));
@@ -117,16 +108,14 @@ def gen
   # Build
   log "Building ..."
   Dir.chdir(BASE_DIR)
-  `rm -rf #{DEBUG_OUTPUT_DIR} && mkdir -p #{DEBUG_OUTPUT_DIR} && CC="" xcodebuild -scheme "Slate-Debug" DSTROOT="#{DEBUG_OUTPUT_DIR}" clean install`
-  `rm -rf #{RELEASE_OUTPUT_DIR} && mkdir -p #{RELEASE_OUTPUT_DIR} && CC="" xcodebuild -scheme "Slate" DSTROOT="#{RELEASE_OUTPUT_DIR}" clean install`
+  `rm -rf #{DEBUG_OUTPUT_DIR} && mkdir -p #{DEBUG_OUTPUT_DIR} && xcodebuild -scheme "Slate" -configuration Debug DSTROOT="#{DEBUG_OUTPUT_DIR}" clean install`
+  `rm -rf #{RELEASE_OUTPUT_DIR} && mkdir -p #{RELEASE_OUTPUT_DIR} && xcodebuild -scheme "Slate" -configuration Release DSTROOT="#{RELEASE_OUTPUT_DIR}" clean install`
 
   # Copy
   { DEBUG_DIR => File.join(DEBUG_OUTPUT_DIR, "Applications", APP_FILE), RELEASE_DIR => File.join(RELEASE_OUTPUT_DIR, "Applications", APP_FILE) }.each do |to, from|
     FileUtils.rm_rf File.join(to, APP_FILE)
     FileUtils.cp_r from, File.join(to, APP_FILE)
     File.new(File.join(to, APP_FILE, "Contents", "MacOS", APP_NAME)).chmod(0755)
-    File.new(File.join(to, APP_FILE, "Contents", "Frameworks", SPARKLE_FRAMEWORK, "Sparkle")).chmod(0755)
-    File.new(File.join(to, APP_FILE, "Contents", "Frameworks", SPARKLE_FRAMEWORK, "Resources", RELAUNCH)).chmod(0755)
   end
 
   dmgify
@@ -162,34 +151,6 @@ def pub
   FileUtils.cp File.join(BASE_DIR, RELEASE_NOTES_FILENAME), File.join(RELEASE_DIR, RELEASE_NOTES_FILENAME)
   size = upload_file(RELEASE_DIR, FTP_DIR, RELEASE_NOTES_FILENAME, RELEASE_NOTES_SIZE_THRESHOLD)
   unless size > RELEASE_NOTES_SIZE_THRESHOLD
-    Dir.chdir(BEGIN_DIR)
-    exit 1
-  end
-
-  # appcast
-  appcast = <<EOS
-<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
-  <channel>
-  <title>Slate App Changelog</title>
-  <link>https://#{WEB_HOST}/#{APPCAST_FILENAME}</link>
-  <description>Most recent changes with links to updates for Sparkle.</description>
-  <language>en</language>
-  <item>
-    <title>Version #{version}</title>
-    <sparkle:releaseNotesLink>https://#{WEB_HOST}/#{RELEASE_NOTES_FILENAME}</sparkle:releaseNotesLink>
-    <description>Slate v#{version}</description>
-    <pubDate>#{Time.now.to_s}</pubDate>
-    <enclosure url="https://#{WEB_HOST}/versions/#{filename}"
-               sparkle:version="#{version}"
-               length="#{size}"
-               type="#{ARCHIVE_MIME_TYPE}" />
-  </item>
-  </channel>
-</rss>
-EOS
-  File.open(APPCAST_FILENAME, 'w') {|f| f.write(appcast) }
-  size = upload_file(RELEASE_DIR, FTP_DIR, APPCAST_FILENAME, APPCAST_SIZE_THRESHOLD)
-  unless size > APPCAST_SIZE_THRESHOLD
     Dir.chdir(BEGIN_DIR)
     exit 1
   end
