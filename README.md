@@ -26,7 +26,12 @@ Big thanks to [philc](https://github.com/philc) for the Window Hints idea (and i
 
 **NEW Installation Instructions**
 
-**Note:** You must turn on the Accessibility API by checking System Preferences > Universal Access > Enable access for assistive devices
+**Note:** Slate needs your permission to move and resize the windows of other apps. It asks for it when it starts, and starts working once you allow it:
+
+* **macOS 27.3 or later:** in System Settings > Privacy & Security > System & App Protection Override, allow Slate (click + to add it if it is not listed). When asked which apps it may control, choose Override System Protections. If you choose only some apps, Slate can only manage the windows of those apps. After changing this later, choose Relaunch and Load Config from Slate's menu.
+* **Earlier versions:** turn on Slate in System Settings (System Preferences before macOS 13) > Privacy & Security > Accessibility.
+
+While something is missing, the first item in Slate's menu says so and opens System Settings.
 
 ### Direct Download ###
 
@@ -49,7 +54,16 @@ The app is at `build/DerivedData/Build/Products/Release/Slate.app`. To run the u
 
     xcodebuild -project Slate.xcodeproj -scheme Slate -derivedDataPath build/DerivedData test
 
-Builds are signed ad hoc, so macOS treats each new build as a different app and you have to allow Accessibility access again after you rebuild.
+### Keeping permission across rebuilds ###
+
+Builds are signed ad hoc by default, so macOS treats each new build as a different app. After you rebuild, remove Slate from the list in System Settings and add it again.
+
+To avoid that, sign every build with the same certificate. In Xcode, add your Apple Account under Settings > Accounts, then build with your team ID:
+
+    xcodebuild -project Slate.xcodeproj -scheme Slate -configuration Release -derivedDataPath build/DerivedData \
+      -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM=<your team ID> build
+
+macOS recognises Slate by its bundle identifier and certificate, so keep both the same. Allow access once more after you switch from an ad hoc build. To see how a build is signed, run `codesign -d -r- Slate.app`: the requirement of an ad hoc build is a `cdhash`, which changes with every build.
 
 ## Configuring Slate ##
 

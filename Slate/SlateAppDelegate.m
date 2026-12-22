@@ -430,22 +430,96 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   return noErr;
 }
 
-- (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
-  if (cmdTabBinding > 0 || cmdShiftTabBinding > 0) {
-    CFMachPortRef keyDownEventTap;
-    CFRunLoopSourceRef keyDownRunLoopSource;
-    keyDownEventTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, 0, CGEventMaskBit(kCGEventKeyDown), EatAppSwitcherCallback, (__bridge void *)self);
-    keyDownRunLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, keyDownEventTap, 0);
-    CFRunLoopAddSource(CFRunLoopGetCurrent(), keyDownRunLoopSource, kCFRunLoopCommonModes);
-    CGEventTapEnable(keyDownEventTap, true);
-
-    CFMachPortRef keyUpEventTap;
-    CFRunLoopSourceRef keyUpRunLoopSource;
-    keyUpEventTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, 0, CGEventMaskBit(kCGEventKeyUp), EatAppSwitcherResetCallback, (__bridge void *)self);
-    keyUpRunLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, keyUpEventTap, 0);
-    CFRunLoopAddSource(CFRunLoopGetCurrent(), keyUpRunLoopSource, kCFRunLoopCommonModes);
-    CGEventTapEnable(keyUpEventTap, true);
+// Creates an event tap and adds it to the current run loop. macOS refuses to create it without the right permission.
+static BOOL installEventTap(CGEventMask mask, CGEventTapCallBack callback, void *refcon) {
+  CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, 0, mask, callback, refcon);
+  if (tap == NULL) return NO;
+  CFRunLoopSourceRef source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0);
+  if (source == NULL) {
+    CFRelease(tap);
+    return NO;
   }
+  CFRunLoopAddSource(CFRunLoopGetCurrent(), source, kCFRunLoopCommonModes);
+  CGEventTapEnable(tap, true);
+  CFRelease(source);
+  return YES;
+}
+
+- (void)registerEventTaps {
+  if (cmdTabBinding <= 0 && cmdShiftTabBinding <= 0) return;
+  // The key down tap swallows Cmd+Tab until the key up tap sees the release, so only install it if the key up tap works.
+  if (!installEventTap(CGEventMaskBit(kCGEventKeyUp), EatAppSwitcherResetCallback, (__bridge void *)self) ||
+      !installEventTap(CGEventMaskBit(kCGEventKeyDown), EatAppSwitcherCallback, (__bridge void *)self)) {
+    NSLog(@"Slate could not watch the keyboard, so Cmd+Tab bindings will not work. Check its access in System Settings > Privacy & Security.");
+  }
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
+  if ([AccessibilityWrapper isTrusted]) {
+    [self start];
+    return;
+  }
+
+  SlateLogger(@"Waiting for Accessibility access");
+  [AccessibilityWrapper requestTrust];
+  // From macOS 27.3 the system prompt may not appear and the default choice is too narrow for Slate, so explain it here.
+  if ([AccessibilityWrapper canLimitAccessToSomeApps]) [self explainAccessibilityAccess];
+
+  // macOS does not tell us when access is granted, so keep checking until it is
+  accessibilityTimer = [NSTimer scheduledTimerWithTimeInterval:2
+                                                        target:self
+                                                      selector:@selector(startIfTrusted:)
+                                                      userInfo:nil
+                                                       repeats:YES];
+}
+
+- (void)startIfTrusted:(NSTimer *)timer {
+  if (![AccessibilityWrapper isTrusted]) return;
+  [accessibilityTimer invalidate];
+  accessibilityTimer = nil;
+  [self start];
+}
+
+// Everything that needs Accessibility access. RunningApplications only sets up its observers once, so nothing may use it
+// before this.
+- (void)start {
+  if (started) return;
+  started = YES;
+  selfRef = self;
+
+  // Read Config
+  [self loadConfig];
+
+  // Register Hot Keys
+  [self registerHotKeys];
+  [self registerEventTaps];
+
+  [self createSnapshotOperations];
+
+  // Setup App list
+  NSArray *rapps = [[RunningApplications getInstance] apps];
+  if ([rapps count] > 0) [AccessibilityWrapper focusMainWindow:[rapps objectAtIndex:0]];
+}
+
+- (void)explainAccessibilityAccess {
+  NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents:[NSArray arrayWithObjects:@"Open System Settings", @"Later", nil]];
+  [alert setMessageText:@"Slate needs permission to move and resize windows"];
+  [alert setInformativeText:@"In System Settings, go to Privacy & Security > System & App Protection Override and add Slate with the + button if it is not listed. "
+                             "When asked which apps Slate may control, choose the option that overrides system protections. If you choose only some apps, Slate can only manage the windows of those apps. "
+                             "Slate starts working once access is allowed."];
+  [NSApp activateIgnoringOtherApps:YES];
+  if ([alert runModal] == NSAlertFirstButtonReturn) [self openAccessibilitySettings];
+}
+
+- (IBAction)openAccessibilitySettings {
+  NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+  [[NSWorkspace sharedWorkspace] openURL:url];
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+  if (menu != statusMenu) return;
+  [accessibilityItem setHidden:[AccessibilityWrapper isTrustedForAllApps]];
+  [accessibilityItem setTitle:([AccessibilityWrapper isTrusted] ? @"Slate Can Control Only Some Apps..." : @"Slate Needs Accessibility Access...")];
 }
 
 - (void)setLaunchOnLoginItemStatus {
@@ -485,6 +559,10 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   NSMenuItem *windowInfoItem = [statusMenu insertItemWithTitle:@"Current Window Info" action:@selector(currentWindowInfo) keyEquivalent:@"" atIndex:4];
   [windowInfoItem setTarget:self];
 
+  accessibilityItem = [statusMenu insertItemWithTitle:@"Slate Needs Accessibility Access..." action:@selector(openAccessibilitySettings) keyEquivalent:@"" atIndex:0];
+  [accessibilityItem setTarget:self];
+  [statusMenu setDelegate:self];
+
   //NSMenuItem *configInfoItem = [statusMenu insertItemWithTitle:@"Configuration Helper" action:@selector(configurationHelper) keyEquivalent:@"" atIndex:2];
   //[configInfoItem setTarget:self];
 
@@ -504,42 +582,13 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   @synchronized(keyUpLock) {
     keyUpLock = [[NSObject alloc] init];
   }
-
-  // Check if Accessibility API is enabled
-  if (!AXAPIEnabled()) {
-    NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Enable", @"Quit", nil]];
-    [alert setMessageText:[NSString stringWithFormat:@"Slate cannot run without \"Access for assistive devices\". Would you like to enable it?"]];
-    [alert setInformativeText:[NSString stringWithFormat:@"You may be prompted for your administrator password."]];
-    [alert setAlertStyle:NSCriticalAlertStyle];
-    NSInteger alertIndex = [alert runModal];
-    if (alertIndex == NSAlertFirstButtonReturn) {
-      SlateLogger(@"User wants to enable Access for assistive devices");
-      NSDictionary* errorDictionary;
-      NSAppleScript* applescript = [[NSAppleScript alloc] initWithSource:@"tell application \"System Events\" to set UI elements enabled to true"];
-      [applescript executeAndReturnError:&errorDictionary];
-    }
-    else if (alertIndex == NSAlertSecondButtonReturn) {
-      SlateLogger(@"User selected quit");
-      [NSApp terminate:nil];
-    }
-  }
-
-  // Read Config
-  [self loadConfig];
-
-  // Register Hot Keys
-  [self registerHotKeys];
-
-  [self createSnapshotOperations];
-
-  // Setup App list
-  NSArray *rapps = [[RunningApplications getInstance] apps];
-  if ([rapps count] > 0) [AccessibilityWrapper focusMainWindow:[rapps objectAtIndex:0]];
-
-  selfRef = self;
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+  SEL action = [menuItem action];
+  if (!started && (action == @selector(takeSnapshot) || action == @selector(activateSnapshot) || action == @selector(currentWindowInfo))) {
+    return NO;
+  }
   if (menuItem == activateSnapshotItem) {
     SnapshotList *menuSnapshots = [[[SlateConfig getInstance] snapshots] objectForKey:@"menuSnapshot"];
     if (menuSnapshots == nil || [[menuSnapshots snapshots] count] <= 0) {

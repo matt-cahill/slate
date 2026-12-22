@@ -29,11 +29,14 @@
 @class Binding;
 @class GridOperation;
 
-@interface SlateAppDelegate : NSObject <NSApplicationDelegate> {
+@interface SlateAppDelegate : NSObject <NSApplicationDelegate, NSMenuDelegate> {
 @private
   IBOutlet NSMenu *statusMenu;
   NSMenuItem *activateSnapshotItem;
   NSMenuItem *launchOnLoginItem;
+  NSMenuItem *accessibilityItem;
+  NSTimer *accessibilityTimer;
+  BOOL started;
   IBOutlet NSWindow *windowInfo;
   IBOutlet NSWindow *configHelper;
   IBOutlet NSTextView *configHelperTextView;
@@ -77,6 +80,7 @@
 - (IBAction)currentWindowInfo;
 - (IBAction)configurationHelper;
 - (IBAction)aboutWindow;
+- (IBAction)openAccessibilitySettings;
 - (void)loadConfig;
 - (void)registerHotKeys;
 - (void)createSnapshotOperations;
