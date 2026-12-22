@@ -22,6 +22,9 @@
 #import "Binding.h"
 #import "MoveOperation.h"
 #import "JSOperation.h"
+#import "JSController.h"
+#import "JSInfoWrapper.h"
+#import "ScreenWrapper.h"
 
 @implementation TestJSConfig
 
@@ -56,6 +59,31 @@
   XCTAssertEqual([added count], (NSUInteger)2);
   XCTAssertTrue([[[added objectAtIndex:0] op] isKindOfClass:[MoveOperation class]]);
   XCTAssertTrue([[[added objectAtIndex:1] op] isKindOfClass:[JSOperation class]]);
+}
+
+// Binds js as a function, lets WebKit finish any pending work, then runs it the way a key press would.
+- (id)resultOfBoundFunction:(NSString *)js {
+  SlateConfig *config = [SlateConfig getInstance];
+  XCTAssertTrue([config loadConfigFileWithPath:[self writeConfig:[NSString stringWithFormat:@"slate.bind('up:ctrl;cmd', %@);", js]]]);
+  JSOperation *op = (JSOperation *)[[[config bindings] lastObject] op];
+  XCTAssertTrue([op isKindOfClass:[JSOperation class]]);
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+  return [[JSController getInstance] runFunction:[op function]];
+}
+
+- (void)testBoundFunctionRunsAfterRunLoop {
+  XCTAssertEqualObjects([self resultOfBoundFunction:@"function() { return 'ran'; }"], @"ran");
+}
+
+- (void)testBoundFunctionCanWaitForShell {
+  NSString *js = @"function() { var out = slate.shell('/bin/echo hello', true); return out + 'after'; }";
+  XCTAssertEqualObjects([self resultOfBoundFunction:js], @"hello\nafter");
+}
+
+// Intel builds have always passed BOOL to JavaScript as a number
+- (void)testBoolReachesJavaScriptAsNumber {
+  [[JSInfoWrapper getInstance] setSw:[[ScreenWrapper alloc] init]];
+  XCTAssertEqualObjects([self resultOfBoundFunction:@"function() { return typeof slate.isPointOffScreen({ x: 0, y: 0 }); }"], @"number");
 }
 
 @end

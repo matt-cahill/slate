@@ -2,7 +2,7 @@
 
 Slate is a window management application similar to Divvy and SizeUp (except better and free!). Originally written to replace them due to some limitations in how each work, it attempts to overcome them by simply being extremely configurable. As a result, it may be a bit daunting to get configured, but once it is done, the benefit is huge.
 
-Slate currently works on Mac OS X 10.6 and above
+Slate runs natively on Apple silicon and Intel Macs with macOS 13 or later
 
 ## Summary of Features ##
 
@@ -26,7 +26,7 @@ Big thanks to [philc](https://github.com/philc) for the Window Hints idea (and i
 
 Slate is built from source. Requirements: macOS 13+ and Xcode.
 
-    git clone https://github.com/jeromeopus1io/slate.git
+    git clone https://github.com/matt-cahill/slate.git
     cd slate
     xcodebuild -project Slate.xcodeproj -scheme Slate -configuration Release \
       -destination 'generic/platform=macOS' -derivedDataPath build -allowProvisioningUpdates
