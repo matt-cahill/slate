@@ -35,6 +35,7 @@ Slate is built from source. Requirements: macOS 13+ and Xcode.
 **Note:** Slate needs your permission to move and resize the windows of other apps. It asks for it when it starts, and starts working once you allow it:
 
 * **macOS 27.3 or later:** in System Settings > Privacy & Security > System & App Protection Override, allow Slate (click + to add it if it is not listed). When asked which apps it may control, choose Override System Protections. If you choose only some apps, Slate can only manage the windows of those apps. After changing this later, choose Relaunch and Load Config from Slate's menu.
+* **macOS 27.0 to 27.2:** turn on Slate in System Settings > Privacy & Security > Device Control and Data Access.
 * **Earlier versions:** turn on Slate in System Settings > Privacy & Security > Accessibility.
 
 While something is missing, the first item in Slate's menu says so and opens System Settings.
