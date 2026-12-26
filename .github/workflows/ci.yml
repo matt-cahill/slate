@@ -28,7 +28,8 @@ jobs:
         run: |
           xcodebuild -project Slate.xcodeproj -scheme Slate -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build build
-          lipo build/Build/Products/Release/Slate.app/Contents/MacOS/Slate -verify_arch arm64 x86_64
+          lipo build/Build/Products/Release/Slate.app/Contents/MacOS/Slate -verify_arch arm64
+          lipo build/Build/Products/Release/Slate.app/Contents/MacOS/Slate -verify_arch x86_64
 
       # Hardened Runtime library validation blocks loading an ad-hoc signed test bundle into the test host.
       - name: Test

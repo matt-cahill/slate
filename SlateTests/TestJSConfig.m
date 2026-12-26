@@ -64,7 +64,8 @@
 // Binds js as a function, lets WebKit finish any pending work, then runs it the way a key press would.
 - (id)resultOfBoundFunction:(NSString *)js {
   SlateConfig *config = [SlateConfig getInstance];
-  XCTAssertTrue([config loadConfigFileWithPath:[self writeConfig:[NSString stringWithFormat:@"slate.bind('up:ctrl;cmd', %@);", js]]]);
+  NSString *path = [self writeConfig:[NSString stringWithFormat:@"slate.bind('up:ctrl;cmd', %@);", js]];
+  XCTAssertTrue([config loadConfigFileWithPath:path]);
   JSOperation *op = (JSOperation *)[[[config bindings] lastObject] op];
   XCTAssertTrue([op isKindOfClass:[JSOperation class]]);
   [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
