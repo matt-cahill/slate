@@ -32,16 +32,23 @@ Slate is built from source. Requirements: macOS 13+ and Xcode.
       -destination 'generic/platform=macOS' -derivedDataPath build -allowProvisioningUpdates
     cp -R build/Build/Products/Release/Slate.app /Applications/
 
-Grant Accessibility access: System Settings > Privacy & Security > Accessibility > enable Slate.
+**Note:** Slate needs your permission to move and resize the windows of other apps. It asks for it when it starts, and starts working once you allow it:
+
+* **macOS 27.3 or later:** in System Settings > Privacy & Security > System & App Protection Override, allow Slate (click + to add it if it is not listed). When asked which apps it may control, choose Override System Protections. If you choose only some apps, Slate can only manage the windows of those apps. After changing this later, choose Relaunch and Load Config from Slate's menu.
+* **Earlier versions:** turn on Slate in System Settings > Privacy & Security > Accessibility.
+
+While something is missing, the first item in Slate's menu says so and opens System Settings.
 
 ### Code signing ###
 
-Builds are ad-hoc signed by default. macOS then treats every rebuild as a new app: remove Slate from the Accessibility list and add it again after each install.
+Builds are ad-hoc signed by default. macOS then treats every rebuild as a new app: remove Slate from the list in System Settings and add it again after each install.
 
 To keep the Accessibility grant across rebuilds, sign with an Apple Development certificate: sign in to Xcode with your Apple ID (Xcode > Settings > Accounts), then create `Signing.local.xcconfig` (gitignored) at the repository root:
 
     DEVELOPMENT_TEAM = <your 10-character Team ID>
     CODE_SIGN_IDENTITY = Apple Development
+
+Allow access once more after you switch from an ad-hoc build. To see how a build is signed, run `codesign -d -r- Slate.app`: the requirement of an ad-hoc build is a `cdhash`, which changes with every build.
 
 ## Configuring Slate ##
 

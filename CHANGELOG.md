@@ -6,6 +6,7 @@ macOS Tahoe refresh (macOS 13+, Universal arm64/x86_64).
 - Removed Sparkle auto-updates and the ninjamonkeysoftware.com release pipeline; Slate is built from source.
 - Built with Xcode 26; signed with an Apple Development certificate via `Signing.local.xcconfig` (ad-hoc by default).
 - Launch at login uses `SMAppService`; Accessibility permission is requested via the system prompt.
+- Slate waits for Accessibility permission and starts by itself once it is granted. On macOS 27.3 and later it explains the System & App Protection Override setting, and its menu says when it can control only some apps.
 - Relaunch restored using a system shell helper.
 
 Fixed:
@@ -16,6 +17,7 @@ Fixed:
 - `push down|right bar-resize:EXPR` and `corner … resize:EXPR` subtract the whole expression (e.g. `screenSizeY/2-20`).
 - `move`, `push`, `corner`, `throw`, `nudge`, `resize` and `activate-snapshot` reach the target frame in one action in apps whose `AXEnhancedUserInterface` flag is on (set by assistive tools such as dictation apps). The flag is switched off for the duration of the frame change, then restored.
 - A crash on Apple silicon when an Accessibility value could not be read.
+- Possible crashes when macOS refuses Slate's keyboard event tap or an app observer.
 - `.slate.js`: function bindings keep working after WebKit's first page load, and shell commands that wait no longer break the config's JavaScript context.
 - `push left bar-resize:EXPR` works when EXPR contains a comma (e.g. `min({screenSizeX/2,800})`).
 
