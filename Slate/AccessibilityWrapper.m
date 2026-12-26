@@ -21,6 +21,7 @@
 #import "AccessibilityWrapper.h"
 #import "Constants.h"
 #import "SlateLogger.h"
+#import <dlfcn.h>
 
 static AXUIElementRef systemWideElement = NULL;
 static NSDictionary *unselectableApps = nil;
@@ -66,6 +67,43 @@ static NSString *const ENHANCED_USER_INTERFACE_ATTRIBUTE = @"AXEnhancedUserInter
   }
 
   return self;
+}
+
+// Looks up a CFStringRef constant that only newer versions of macOS export.
+static CFStringRef optionalStringConstant(const char *name) {
+  CFStringRef *constant = (CFStringRef *)dlsym(RTLD_DEFAULT, name);
+  return constant == NULL ? NULL : *constant;
+}
+
++ (BOOL)isTrusted {
+  return AXIsProcessTrusted();
+}
+
++ (BOOL)canLimitAccessToSomeApps {
+  return optionalStringConstant("kAXTrustedCheckOptionTargetBundleIdentifier") != NULL &&
+         optionalStringConstant("kAXTrustedCheckTargetAllApplications") != NULL;
+}
+
+// Check options that ask about every app instead of at least one. Only macOS 27.3 and later tell the two apart.
++ (NSMutableDictionary *)allAppsTrustOptions {
+  NSMutableDictionary *options = [NSMutableDictionary dictionary];
+  if ([AccessibilityWrapper canLimitAccessToSomeApps]) {
+    NSString *targetKey = (__bridge NSString *)optionalStringConstant("kAXTrustedCheckOptionTargetBundleIdentifier");
+    NSString *allApps = (__bridge NSString *)optionalStringConstant("kAXTrustedCheckTargetAllApplications");
+    [options setObject:allApps forKey:targetKey];
+  }
+  return options;
+}
+
++ (BOOL)isTrustedForAllApps {
+  return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)[AccessibilityWrapper allAppsTrustOptions]);
+}
+
++ (void)requestTrust {
+  NSMutableDictionary *options = [AccessibilityWrapper allAppsTrustOptions];
+  [options setObject:[NSNumber numberWithBool:YES] forKey:(__bridge NSString *)kAXTrustedCheckOptionPrompt];
+  // The prompt is asynchronous, so the return value only says whether Slate was already trusted.
+  AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
 }
 
 + (NSPoint)getTopLeftForWindow:(AXUIElementRef)window {
@@ -245,7 +283,7 @@ static NSString *const ENHANCED_USER_INTERFACE_ATTRIBUTE = @"AXEnhancedUserInter
 
 + (CFArrayRef)windowsInApp:(AXUIElementRef)app {
   [AccessibilityWrapper createSystemWideElement];
-  CFArrayRef _windows;
+  CFArrayRef _windows = NULL;
   if (AXUIElementCopyAttributeValues(app, kAXWindowsAttribute, 0, 100, &_windows) == kAXErrorSuccess) {
     return _windows;
   }
