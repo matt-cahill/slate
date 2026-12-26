@@ -2,7 +2,7 @@
 
 Slate is a window management application similar to Divvy and SizeUp (except better and free!). Originally written to replace them due to some limitations in how each work, it attempts to overcome them by simply being extremely configurable. As a result, it may be a bit daunting to get configured, but once it is done, the benefit is huge.
 
-Slate currently works on Mac OS X 10.6 and above
+Slate runs natively on Apple silicon and Intel Macs with macOS 13 or later
 
 ## Summary of Features ##
 
@@ -24,26 +24,38 @@ Big thanks to [philc](https://github.com/philc) for the Window Hints idea (and i
 
 ## Installing Slate ##
 
-**NEW Installation Instructions**
+Slate is built from source. Requirements: macOS 13+ and Xcode.
 
-**Note:** You must turn on the Accessibility API by checking System Preferences > Universal Access > Enable access for assistive devices
+    git clone https://github.com/matt-cahill/slate.git
+    cd slate
+    xcodebuild -project Slate.xcodeproj -scheme Slate -configuration Release \
+      -destination 'generic/platform=macOS' -derivedDataPath build -allowProvisioningUpdates
+    cp -R build/Build/Products/Release/Slate.app /Applications/
 
-### Direct Download ###
+**Note:** Slate needs your permission to move and resize the windows of other apps. It asks for it when it starts, and starts working once you allow it:
 
-* [`.dmg`](http://slate.ninjamonkeysoftware.com/Slate.dmg)
-* [`.tar.gz`](http://slate.ninjamonkeysoftware.com/versions/slate-latest.tar.gz)
+* **macOS 27.3 or later:** in System Settings > Privacy & Security > System & App Protection Override, allow Slate (click + to add it if it is not listed). When asked which apps it may control, choose Override System Protections. If you choose only some apps, Slate can only manage the windows of those apps. After changing this later, choose Relaunch and Load Config from Slate's menu.
+* **macOS 27.0 to 27.2:** turn on Slate in System Settings > Privacy & Security > Device Control and Data Access.
+* **Earlier versions:** turn on Slate in System Settings > Privacy & Security > Accessibility.
 
-### Terminal ###
+While something is missing, the first item in Slate's menu says so and opens System Settings.
 
-Just run this in your terminal:
+### Code signing ###
 
-    cd /Applications && curl http://www.ninjamonkeysoftware.com/slate/versions/slate-latest.tar.gz | tar -xz
+Builds are ad-hoc signed by default. macOS then treats every rebuild as a new app: remove Slate from the list in System Settings and add it again after each install.
+
+To keep the Accessibility grant across rebuilds, sign with an Apple Development certificate: sign in to Xcode with your Apple ID (Xcode > Settings > Accounts), then create `Signing.local.xcconfig` (gitignored) at the repository root:
+
+    DEVELOPMENT_TEAM = <your 10-character Team ID>
+    CODE_SIGN_IDENTITY = Apple Development
+
+Allow access once more after you switch from an ad-hoc build. To see how a build is signed, run `codesign -d -r- Slate.app`: the requirement of an ad-hoc build is a `cdhash`, which changes with every build.
 
 ## Configuring Slate ##
 
 **NEW:** You may now use a ".slate.js" file to configure slate using JavaScript. This allows for much more complex and dynamic configurations than the normal slate configuration style below. You can check out the documentation for this [here](https://github.com/jigish/slate/wiki/JavaScript-Configs).
 
-Slate is configured using a ".slate" file in the current user's home directory. Configuration is loaded upon running Slate. You can also re-load the config using the "Load Config" menu option on the status menu (use this at your own risk. It is better to simply restart Slate).
+Slate is configured using a ".slate" file in the current user's home directory. Configuration is loaded upon running Slate. To apply config changes, use "Relaunch and Load Config" in the status menu or bind the `relaunch` operation.
 
 **Note:** If no ".slate" file exists in the current user's home directory, the [default config file](https://github.com/jigish/slate/blob/master/Slate/default.slate) will be used.
 

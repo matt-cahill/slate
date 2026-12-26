@@ -93,6 +93,7 @@ static void registerForWindowDeath(AXUIElementRef element, RunningApplications *
   AXError err;
   AXObserverRef observer;
   err = AXObserverCreate([AccessibilityWrapper processIdentifierOfUIElement:element], windowChanged, &observer);
+  if (err != kAXErrorSuccess) return;
   err = AXObserverAddNotification(observer, element, kAXUIElementDestroyedNotification, (__bridge void *)ref);
   if (err != kAXErrorSuccess) {
     AXObserverRemoveNotification(observer, element, kAXUIElementDestroyedNotification);
@@ -312,6 +313,7 @@ static void windowCallback(AXObserverRef observer, AXUIElementRef element, CFStr
         AXUIElementRef sendingApp = AXUIElementCreateApplication([app processIdentifier]);
         AXObserverRef observer;
         err = AXObserverCreate([app processIdentifier], windowCallback, &observer);
+        if (err != kAXErrorSuccess) continue;
         err = AXObserverAddNotification(observer, sendingApp, kAXWindowCreatedNotification, (__bridge void *)self);
         err = AXObserverAddNotification(observer, sendingApp, kAXFocusedWindowChangedNotification, (__bridge void *)self);
         err = AXObserverAddNotification(observer, sendingApp, kAXTitleChangedNotification, (__bridge void *)self);
@@ -500,9 +502,15 @@ static void windowCallback(AXObserverRef observer, AXUIElementRef element, CFStr
   [appNameToApp removeObjectForKey:[app localizedName]];
   NSNumber *appPID = [NSNumber numberWithInteger:[app processIdentifier]];
   [appToWindows removeObjectForKey:appPID];
-  AXObserverRemoveNotification([[pidToObserver objectForKey:[NSNumber numberWithInteger:[app processIdentifier]]] pointerValue], AXUIElementCreateApplication([app processIdentifier]), kAXWindowCreatedNotification);
-  AXObserverRemoveNotification([[pidToObserver objectForKey:[NSNumber numberWithInteger:[app processIdentifier]]] pointerValue], AXUIElementCreateApplication([app processIdentifier]), kAXFocusedWindowChangedNotification);
-  AXObserverRemoveNotification([[pidToObserver objectForKey:[NSNumber numberWithInteger:[app processIdentifier]]] pointerValue], AXUIElementCreateApplication([app processIdentifier]), kAXTitleChangedNotification);
+  // There is no observer if we were not allowed to watch this app
+  AXObserverRef observer = [[pidToObserver objectForKey:appPID] pointerValue];
+  if (observer != NULL) {
+    AXUIElementRef appRef = AXUIElementCreateApplication([app processIdentifier]);
+    AXObserverRemoveNotification(observer, appRef, kAXWindowCreatedNotification);
+    AXObserverRemoveNotification(observer, appRef, kAXFocusedWindowChangedNotification);
+    AXObserverRemoveNotification(observer, appRef, kAXTitleChangedNotification);
+    if (appRef != NULL) CFRelease(appRef);
+  }
   [pidToObserver removeObjectForKey:[NSNumber numberWithInteger:[app processIdentifier]]];
   [self pruneWindows];
   [self bringAppToFront:[self currentApplication]];

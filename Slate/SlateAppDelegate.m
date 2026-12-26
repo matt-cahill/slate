@@ -32,7 +32,7 @@
 #import "SwitchOperation.h"
 #import "RunningApplications.h"
 #import "GridOperation.h"
-#import <Sparkle/SUUpdater.h>
+#import <ServiceManagement/ServiceManagement.h>
 
 @implementation SlateAppDelegate
 
@@ -48,7 +48,7 @@ static SlateAppDelegate *selfRef = nil;
 static EventHandlerRef modifiersEvent;
 
 - (IBAction)updateLaunchState {
-  if ([launchOnLoginItem state] == NSOnState) {
+  if ([launchOnLoginItem state] == NSControlStateValueOn) {
     // currently on
     [self deleteFromLoginItems];
     [self setLaunchOnLoginItemStatus];
@@ -60,19 +60,37 @@ static EventHandlerRef modifiersEvent;
 }
 
 - (IBAction)relaunch {
-  NSString *launcherSource = [[NSBundle bundleForClass:[SUUpdater class]]  pathForResource:@"relaunch" ofType:@""];
-  NSString *launcherTarget = [NSTemporaryDirectory() stringByAppendingPathComponent:[launcherSource lastPathComponent]];
-  NSString *appPath = [[NSBundle mainBundle] bundlePath];
-  NSString *processID = [NSString stringWithFormat:@"%d", [[NSProcessInfo processInfo] processIdentifier]];
-
-  [[NSFileManager defaultManager] removeItemAtPath:launcherTarget error:NULL];
-  [[NSFileManager defaultManager] copyItemAtPath:launcherSource toPath:launcherTarget error:NULL];
-
-  [NSTask launchedTaskWithLaunchPath:launcherTarget arguments:[NSArray arrayWithObjects:appPath, processID, nil]];
+  // A detached shell waits for this process to exit, then reopens the app bundle. The PID and bundle path are
+  // passed as positional arguments ($1, $2), never interpolated into the script.
+  NSString *script = @"while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.1; done; exec /usr/bin/open \"$2\"";
+  NSString *pid = [NSString stringWithFormat:@"%d", [[NSProcessInfo processInfo] processIdentifier]];
+  NSTask *task = [[NSTask alloc] init];
+  [task setExecutableURL:[NSURL fileURLWithPath:@"/bin/sh"]];
+  [task setArguments:@[@"-c", script, @"slate-relaunch", pid, [[NSBundle mainBundle] bundlePath]]];
+  NSError *error = nil;
+  if (![task launchAndReturnError:&error]) {
+    NSLog(@"ERROR: Unable to relaunch Slate: %@", error);
+    return;
+  }
+  NSLog(@"Relaunching Slate.");
   [NSApp terminate:self];
 }
 
 - (IBAction)currentWindowInfo {
+  // Center on the screen under the mouse and bring Slate (a menu bar app) to the front.
+  NSPoint mouse = [NSEvent mouseLocation];
+  NSScreen *screen = [NSScreen mainScreen];
+  for (NSScreen *candidate in [NSScreen screens]) {
+    if (NSMouseInRect(mouse, [candidate frame], NO)) { screen = candidate; break; }
+  }
+  NSRect visible = [screen visibleFrame];
+  NSSize size = [windowInfo frame].size;
+  [windowInfo setFrameOrigin:NSMakePoint(NSMidX(visible) - size.width / 2, NSMidY(visible) - size.height / 2)];
+  if (@available(macOS 14.0, *)) {
+    [NSApp activate];
+  } else {
+    [NSApp activateIgnoringOtherApps:YES];
+  }
   [windowInfoController showWindow:windowInfo];
   [windowInfo makeKeyAndOrderFront:NSApp];
   [windowInfo setLevel:(NSScreenSaverWindowLevel - 1)];
@@ -178,7 +196,7 @@ static EventHandlerRef modifiersEvent;
     UnregisterEventHotKey([hotKeyRef pointerValue]);
   }
   // reset status image
-  [statusItem setImage:[NSImage imageNamed:@"status"]];
+  [[statusItem button] setImage:[NSImage imageNamed:@"status"]];
   currentModalKey = nil;
 }
 
@@ -248,7 +266,7 @@ static EventHandlerRef modifiersEvent;
       }
       [self setCurrentModalKey:modalKey];
       // change status image
-      [statusItem setImage:[NSImage imageNamed:@"statusActive"]];
+      [[statusItem button] setImage:[NSImage imageNamed:@"statusActive"]];
       return noErr;
     }
   }
@@ -433,30 +451,116 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   return noErr;
 }
 
-- (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
-  if (cmdTabBinding > 0 || cmdShiftTabBinding > 0) {
-    CFMachPortRef keyDownEventTap;
-    CFRunLoopSourceRef keyDownRunLoopSource;
-    keyDownEventTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, 0, CGEventMaskBit(kCGEventKeyDown), EatAppSwitcherCallback, (__bridge void *)self);
-    keyDownRunLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, keyDownEventTap, 0);
-    CFRunLoopAddSource(CFRunLoopGetCurrent(), keyDownRunLoopSource, kCFRunLoopCommonModes);
-    CGEventTapEnable(keyDownEventTap, true);
+// Creates an event tap and adds it to the current run loop. macOS refuses to create it without the right permission.
+static BOOL installEventTap(CGEventMask mask, CGEventTapCallBack callback, void *refcon) {
+  CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, 0, mask, callback, refcon);
+  if (tap == NULL) return NO;
+  CFRunLoopSourceRef source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0);
+  if (source == NULL) {
+    CFRelease(tap);
+    return NO;
+  }
+  CFRunLoopAddSource(CFRunLoopGetCurrent(), source, kCFRunLoopCommonModes);
+  CGEventTapEnable(tap, true);
+  CFRelease(source);
+  return YES;
+}
 
-    CFMachPortRef keyUpEventTap;
-    CFRunLoopSourceRef keyUpRunLoopSource;
-    keyUpEventTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, 0, CGEventMaskBit(kCGEventKeyUp), EatAppSwitcherResetCallback, (__bridge void *)self);
-    keyUpRunLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, keyUpEventTap, 0);
-    CFRunLoopAddSource(CFRunLoopGetCurrent(), keyUpRunLoopSource, kCFRunLoopCommonModes);
-    CGEventTapEnable(keyUpEventTap, true);
+- (void)registerEventTaps {
+  if (cmdTabBinding <= 0 && cmdShiftTabBinding <= 0) return;
+  // The key down tap swallows Cmd+Tab until the key up tap sees the release, so only install it if the key up tap works.
+  if (!installEventTap(CGEventMaskBit(kCGEventKeyUp), EatAppSwitcherResetCallback, (__bridge void *)self) ||
+      !installEventTap(CGEventMaskBit(kCGEventKeyDown), EatAppSwitcherCallback, (__bridge void *)self)) {
+    NSLog(@"Slate could not watch the keyboard, so Cmd+Tab bindings will not work. Check its access in System Settings > Privacy & Security.");
   }
 }
 
+static BOOL isUnitTestHost(void) {
+  return [[[NSProcessInfo processInfo] environment] objectForKey:@"XCTestConfigurationFilePath"] != nil;
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
+  if (isUnitTestHost()) return;
+  if ([AccessibilityWrapper isTrusted]) {
+    [self start];
+    return;
+  }
+
+  SlateLogger(@"Waiting for Accessibility access");
+  [AccessibilityWrapper requestTrust];
+  // From macOS 27.3 the system prompt may not appear and the default choice is too narrow for Slate, so explain it here.
+  if ([AccessibilityWrapper canLimitAccessToSomeApps]) [self explainAccessibilityAccess];
+
+  // macOS does not tell us when access is granted, so keep checking until it is
+  accessibilityTimer = [NSTimer scheduledTimerWithTimeInterval:2
+                                                        target:self
+                                                      selector:@selector(startIfTrusted:)
+                                                      userInfo:nil
+                                                       repeats:YES];
+}
+
+- (void)startIfTrusted:(NSTimer *)timer {
+  if (![AccessibilityWrapper isTrusted]) return;
+  [accessibilityTimer invalidate];
+  accessibilityTimer = nil;
+  [self start];
+}
+
+// Everything that needs Accessibility access. RunningApplications only sets up its observers once, so nothing may use it
+// before this.
+- (void)start {
+  if (started) return;
+  started = YES;
+  selfRef = self;
+
+  // Read Config
+  [self loadConfig];
+
+  // Register Hot Keys
+  [self registerHotKeys];
+  [self registerEventTaps];
+
+  [self createSnapshotOperations];
+
+  // Setup App list
+  NSArray *rapps = [[RunningApplications getInstance] apps];
+  if ([rapps count] > 0) [AccessibilityWrapper focusMainWindow:[rapps objectAtIndex:0]];
+}
+
+- (void)explainAccessibilityAccess {
+  NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents:[NSArray arrayWithObjects:@"Open System Settings", @"Later", nil]];
+  [alert setMessageText:@"Slate needs permission to move and resize windows"];
+  [alert setInformativeText:@"In System Settings, go to Privacy & Security > System & App Protection Override and add Slate with the + button if it is not listed. "
+                             "When asked which apps Slate may control, choose the option that overrides system protections. If you choose only some apps, Slate can only manage the windows of those apps. "
+                             "Slate starts working once access is allowed."];
+  [NSApp activateIgnoringOtherApps:YES];
+  if ([alert runModal] == NSAlertFirstButtonReturn) [self openAccessibilitySettings];
+}
+
+- (IBAction)openAccessibilitySettings {
+  NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+  [[NSWorkspace sharedWorkspace] openURL:url];
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+  if (menu != statusMenu) return;
+  [accessibilityItem setHidden:[AccessibilityWrapper isTrustedForAllApps]];
+  [accessibilityItem setTitle:([AccessibilityWrapper isTrusted] ? @"Slate Can Control Only Some Apps..." : @"Slate Needs Accessibility Access...")];
+}
+
 - (void)setLaunchOnLoginItemStatus {
-  if ([self isInLoginItems]) [launchOnLoginItem setState:NSOnState];
-  else [launchOnLoginItem setState:NSOffState];
+  if ([self isInLoginItems]) [launchOnLoginItem setState:NSControlStateValueOn];
+  else [launchOnLoginItem setState:NSControlStateValueOff];
 }
 
 - (void)awakeFromNib {
+  // Unit tests run inside Slate.app (TEST_HOST). Skip startup so tests don't prompt for Accessibility,
+  // load the user's config or register global hot keys.
+  if (isUnitTestHost()) {
+    NSLog(@"Running as unit test host: skipping Slate startup.");
+    return;
+  }
+
   cmdTabBinding = -1;
   cmdShiftTabBinding = -1;
   currentHintOperation = nil;
@@ -488,6 +592,10 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   NSMenuItem *windowInfoItem = [statusMenu insertItemWithTitle:@"Current Window Info" action:@selector(currentWindowInfo) keyEquivalent:@"" atIndex:4];
   [windowInfoItem setTarget:self];
 
+  accessibilityItem = [statusMenu insertItemWithTitle:@"Slate Needs Accessibility Access..." action:@selector(openAccessibilitySettings) keyEquivalent:@"" atIndex:0];
+  [accessibilityItem setTarget:self];
+  [statusMenu setDelegate:self];
+
   //NSMenuItem *configInfoItem = [statusMenu insertItemWithTitle:@"Configuration Helper" action:@selector(configurationHelper) keyEquivalent:@"" atIndex:2];
   //[configInfoItem setTarget:self];
 
@@ -495,8 +603,7 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   [statusItem setMenu:statusMenu];
   NSImage *statusImage = [NSImage imageNamed:@"status"];
   [statusImage setTemplate:YES];
-  [statusItem setImage:statusImage];
-  [statusItem setHighlightMode:YES];
+  [[statusItem button] setImage:statusImage];
 
   // Ensure no timer exists
   @synchronized(timerLock) {
@@ -507,42 +614,13 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
   @synchronized(keyUpLock) {
     keyUpLock = [[NSObject alloc] init];
   }
-
-  // Check if Accessibility API is enabled
-  if (!AXAPIEnabled()) {
-    NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Enable", @"Quit", nil]];
-    [alert setMessageText:[NSString stringWithFormat:@"Slate cannot run without \"Access for assistive devices\". Would you like to enable it?"]];
-    [alert setInformativeText:[NSString stringWithFormat:@"You may be prompted for your administrator password."]];
-    [alert setAlertStyle:NSCriticalAlertStyle];
-    NSInteger alertIndex = [alert runModal];
-    if (alertIndex == NSAlertFirstButtonReturn) {
-      SlateLogger(@"User wants to enable Access for assistive devices");
-      NSDictionary* errorDictionary;
-      NSAppleScript* applescript = [[NSAppleScript alloc] initWithSource:@"tell application \"System Events\" to set UI elements enabled to true"];
-      [applescript executeAndReturnError:&errorDictionary];
-    }
-    else if (alertIndex == NSAlertSecondButtonReturn) {
-      SlateLogger(@"User selected quit");
-      [NSApp terminate:nil];
-    }
-  }
-
-  // Read Config
-  [self loadConfig];
-
-  // Register Hot Keys
-  [self registerHotKeys];
-
-  [self createSnapshotOperations];
-
-  // Setup App list
-  NSArray *rapps = [[RunningApplications getInstance] apps];
-  if ([rapps count] > 0) [AccessibilityWrapper focusMainWindow:[rapps objectAtIndex:0]];
-
-  selfRef = self;
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+  SEL action = [menuItem action];
+  if (!started && (action == @selector(takeSnapshot) || action == @selector(activateSnapshot) || action == @selector(currentWindowInfo))) {
+    return NO;
+  }
   if (menuItem == activateSnapshotItem) {
     SnapshotList *menuSnapshots = [[[SlateConfig getInstance] snapshots] objectForKey:@"menuSnapshot"];
     if (menuSnapshots == nil || [[menuSnapshots snapshots] count] <= 0) {
@@ -553,85 +631,20 @@ OSStatus OnModifiersChangedEvent(EventHandlerCallRef nextHandler, EventRef theEv
 }
 
 - (BOOL)isInLoginItems {
-  NSString * appPath = [[NSBundle mainBundle] bundlePath];
-
-  // This will retrieve the path for the application
-  // For example, /Applications/test.app
-  CFURLRef url = (__bridge CFURLRef)[NSURL fileURLWithPath:appPath];
-
-  // Create a reference to the shared file list.
-  LSSharedFileListRef loginItems = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
-
-  if (loginItems) {
-    UInt32 seedValue;
-    // Retrieve the list of Login Items and cast them to
-    // a NSArray so that it will be easier to iterate.
-    NSArray  *loginItemsArray = (__bridge NSArray *)LSSharedFileListCopySnapshot(loginItems, &seedValue);
-    for(NSInteger i = 0; i < [loginItemsArray count]; i++){
-      LSSharedFileListItemRef itemRef = (__bridge LSSharedFileListItemRef)[loginItemsArray objectAtIndex:i];
-      //Resolve the item with URL
-      if (LSSharedFileListItemResolve(itemRef, 0, (CFURLRef*) &url, NULL) == noErr) {
-        NSString * urlPath = [(__bridge NSURL*)url path];
-        if ([urlPath compare:appPath] == NSOrderedSame) {
-          return YES;
-        }
-      }
-    }
-  }
-  return NO;
+  return [[SMAppService mainAppService] status] == SMAppServiceStatusEnabled;
 }
 
 - (void)addToLoginItems {
-  NSString * appPath = [[NSBundle mainBundle] bundlePath];
-
-  // This will retrieve the path for the application
-  // For example, /Applications/test.app
-  CFURLRef url = (__bridge CFURLRef)[NSURL fileURLWithPath:appPath];
-
-  // Create a reference to the shared file list.
-  // We are adding it to the current user only.
-  // If we want to add it all users, use
-  // kLSSharedFileListGlobalLoginItems instead of
-  // kLSSharedFileListSessionLoginItems
-  LSSharedFileListRef loginItems = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
-  if (loginItems) {
-    //Insert an item to the list.
-    LSSharedFileListItemRef item = LSSharedFileListInsertItemURL(loginItems,
-                                                                 kLSSharedFileListItemLast, NULL, NULL,
-                                                                 url, NULL, NULL);
-    if (item){
-      CFRelease(item);
-    }
+  NSError *error = nil;
+  if (![[SMAppService mainAppService] registerAndReturnError:&error]) {
+    NSLog(@"ERROR: Unable to add Slate to login items: %@", error);
   }
-
-  CFRelease(loginItems);
 }
 
 - (void)deleteFromLoginItems {
-  NSString * appPath = [[NSBundle mainBundle] bundlePath];
-
-  // This will retrieve the path for the application
-  // For example, /Applications/test.app
-  CFURLRef url = (__bridge CFURLRef)[NSURL fileURLWithPath:appPath];
-
-  // Create a reference to the shared file list.
-  LSSharedFileListRef loginItems = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
-
-  if (loginItems) {
-    UInt32 seedValue;
-    // Retrieve the list of Login Items and cast them to
-    // a NSArray so that it will be easier to iterate.
-    NSArray  *loginItemsArray = (__bridge NSArray *)LSSharedFileListCopySnapshot(loginItems, &seedValue);
-    for(NSInteger i = 0; i < [loginItemsArray count]; i++){
-      LSSharedFileListItemRef itemRef = (__bridge LSSharedFileListItemRef)[loginItemsArray objectAtIndex:i];
-      //Resolve the item with URL
-      if (LSSharedFileListItemResolve(itemRef, 0, (CFURLRef*) &url, NULL) == noErr) {
-        NSString * urlPath = [(__bridge NSURL*)url path];
-        if ([urlPath compare:appPath] == NSOrderedSame) {
-          LSSharedFileListItemRemove(loginItems,itemRef);
-        }
-      }
-    }
+  NSError *error = nil;
+  if (![[SMAppService mainAppService] unregisterAndReturnError:&error]) {
+    NSLog(@"ERROR: Unable to remove Slate from login items: %@", error);
   }
 }
 

@@ -1,11 +1,4 @@
-build/Slate.build
-build/Release/Slate.app.dSYM
-build/debug_paths.json
-build/release_paths.json
-build/output
-build/Release/*.tar.gz
-build/Release/VERSION
-build/Release/appcast.xml
+build/
 Slate.xcodeproj/jigish.mode1v3
 Slate.xcodeproj/jigish.pbxuser
 Slate.xcodeproj/project.xcworkspace/xcuserdata/jigish.xcuserdatad/
@@ -13,3 +6,6 @@ Slate.xcodeproj/xcuserdata/jigish.xcuserdatad/
 # don't version xcode artifacts
 *.xcuserdatad
 tmp
+
+# per-developer code signing (see Signing.xcconfig)
+Signing.local.xcconfig

@@ -32,6 +32,15 @@
 @property (assign) AXUIElementRef window;
 @property (assign) BOOL inited;
 
+// Whether macOS lets Slate control at least some other apps.
++ (BOOL)isTrusted;
+// Whether this version of macOS lets the user allow only some apps (27.3 and later).
++ (BOOL)canLimitAccessToSomeApps;
+// Whether macOS lets Slate control every other app.
++ (BOOL)isTrustedForAllApps;
+// Asks macOS to show its own permission prompt, for every app where that is a choice. Returns immediately.
++ (void)requestTrust;
+
 - (id)initWithApp:(AXUIElementRef)appRef window:(AXUIElementRef)windowRef;
 
 + (NSPoint)getTopLeftForWindow:(AXUIElementRef)window;
@@ -40,6 +49,9 @@
 - (NSSize)getCurrentSize;
 - (BOOL)moveWindow:(NSPoint)thePoint;
 - (BOOL)resizeWindow:(NSSize)theSize;
+- (BOOL)isEnhancedUserInterfaceEnabled;
+- (void)setEnhancedUserInterfaceEnabled:(BOOL)enabled;
+- (BOOL)changeFrameWithoutAnimation:(BOOL (^)(void))frameChange;
 - (BOOL)focus;
 - (BOOL)isMinimizedOrHidden;
 - (NSString *)getTitle;
