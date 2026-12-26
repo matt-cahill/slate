@@ -84,19 +84,24 @@ static CFStringRef optionalStringConstant(const char *name) {
          optionalStringConstant("kAXTrustedCheckTargetAllApplications") != NULL;
 }
 
+// Check options that ask about every app instead of at least one. Only macOS 27.3 and later tell the two apart.
++ (NSMutableDictionary *)allAppsTrustOptions {
+  NSMutableDictionary *options = [NSMutableDictionary dictionary];
+  if ([AccessibilityWrapper canLimitAccessToSomeApps]) {
+    NSString *targetKey = (__bridge NSString *)optionalStringConstant("kAXTrustedCheckOptionTargetBundleIdentifier");
+    NSString *allApps = (__bridge NSString *)optionalStringConstant("kAXTrustedCheckTargetAllApplications");
+    [options setObject:allApps forKey:targetKey];
+  }
+  return options;
+}
+
 + (BOOL)isTrustedForAllApps {
-  if (![AccessibilityWrapper isTrusted]) return NO;
-  if (![AccessibilityWrapper canLimitAccessToSomeApps]) return YES;
-  // Since macOS 27.3 the user can allow only some apps, and the plain check above still succeeds in that case.
-  NSString *targetKey = (__bridge NSString *)optionalStringConstant("kAXTrustedCheckOptionTargetBundleIdentifier");
-  NSString *allApps = (__bridge NSString *)optionalStringConstant("kAXTrustedCheckTargetAllApplications");
-  NSDictionary *options = [NSDictionary dictionaryWithObject:allApps forKey:targetKey];
-  return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
+  return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)[AccessibilityWrapper allAppsTrustOptions]);
 }
 
 + (void)requestTrust {
-  NSDictionary *options = [NSDictionary dictionaryWithObject:[NSNumber numberWithBool:YES]
-                                                      forKey:(__bridge NSString *)kAXTrustedCheckOptionPrompt];
+  NSMutableDictionary *options = [AccessibilityWrapper allAppsTrustOptions];
+  [options setObject:[NSNumber numberWithBool:YES] forKey:(__bridge NSString *)kAXTrustedCheckOptionPrompt];
   // The prompt is asynchronous, so the return value only says whether Slate was already trusted.
   AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
 }

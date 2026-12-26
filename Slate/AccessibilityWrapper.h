@@ -38,7 +38,7 @@
 + (BOOL)canLimitAccessToSomeApps;
 // Whether macOS lets Slate control every other app.
 + (BOOL)isTrustedForAllApps;
-// Asks macOS to show its own permission prompt. Returns immediately.
+// Asks macOS to show its own permission prompt, for every app where that is a choice. Returns immediately.
 + (void)requestTrust;
 
 - (id)initWithApp:(AXUIElementRef)appRef window:(AXUIElementRef)windowRef;
