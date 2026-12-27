@@ -19,7 +19,12 @@
 //  along with this program.  If not, see http://www.gnu.org/licenses
 
 #import <Cocoa/Cocoa.h>
+#import "ConfigChecker.h"
 
 int main(int argc, char *argv[]) {
+  @autoreleasepool {
+    int status = [ConfigChecker runWithArguments:[[NSProcessInfo processInfo] arguments]];
+    if (status >= 0) return status;
+  }
   return NSApplicationMain(argc, (const char **)argv);
 }

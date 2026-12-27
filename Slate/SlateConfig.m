@@ -19,6 +19,7 @@
 //  along with this program.  If not, see http://www.gnu.org/licenses
 
 #import "Binding.h"
+#import "ConfigChecker.h"
 #import "Constants.h"
 #import "Layout.h"
 #import "LayoutOperation.h"
@@ -47,6 +48,7 @@
 @synthesize aliases;
 @synthesize snapshots;
 @synthesize appConfigs;
+@synthesize checker;
 
 static SlateConfig *_instance = nil;
 
@@ -133,15 +135,20 @@ static SlateConfig *_instance = nil;
   return alert;
 }
 
+- (void)reset {
+  [self setupDefaultConfigs];
+  [self setBindings:[NSMutableArray array]];
+  [self setModalBindings:[NSMutableDictionary dictionary]];
+  [self setLayouts:[NSMutableDictionary dictionary]];
+  [self setDefaultLayouts:[NSMutableArray array]];
+  [self setAliases:[NSMutableDictionary dictionary]];
+}
+
 - (BOOL)load {
   SlateLogger(@"Loading config...");
 
   // Reset configs and bindings in case we are calling from menu
-  [self setupDefaultConfigs];
-  [self setBindings:[[NSMutableArray alloc] initWithCapacity:10]];
-  [self setLayouts:[[NSMutableDictionary alloc] init]];
-  [self setDefaultLayouts:[[NSMutableArray alloc] init]];
-  [self setAliases:[[NSMutableDictionary alloc] init]];
+  [self reset];
 
   BOOL loadedDefault = [self loadConfigFileWithPath:@"~/.slate"];
   BOOL loadedJS = [self loadConfigFileWithPath:@"~/.slate.js"];
@@ -187,12 +194,38 @@ static SlateConfig *_instance = nil;
   if ([file rangeOfString:SLASH].location != 0 && [file rangeOfString:TILDA].location != 0)
     configFile = [NSString stringWithFormat:@"~/%@", file];
   if ([configFile hasSuffix:EXT_JS]) {
+    if (checker != nil) {
+      if (![[NSFileManager defaultManager] fileExistsAtPath:[configFile stringByExpandingTildeInPath]]) return NO;
+      [checker skipJavaScriptFile:configFile];
+      return YES;
+    }
     return [[JSController getInstance] loadConfigFileWithPath:configFile];
   }
   NSError *err;
   NSString *fileString = [NSString stringWithContentsOfFile:[configFile stringByExpandingTildeInPath] encoding:NSUTF8StringEncoding error:&err];
-  if (err == nil && fileString != nil && fileString != NULL) { return [self append:fileString]; }
-  return NO;
+  if (err != nil || fileString == nil) return NO;
+  if (checker == nil) return [self append:fileString];
+  // A file that loads itself is already reported by the checker
+  if (![checker beginFile:[configFile stringByExpandingTildeInPath]]) return YES;
+  BOOL success = [self append:fileString];
+  [checker endFile];
+  return success;
+}
+
+// Asks whether to quit or skip the line, or only records the error during --check-config
+- (void)reportError:(NSString *)message info:(NSString *)info {
+  SlateLogger(@"   ERROR %@: %@", message, info);
+  if (checker != nil) {
+    [checker addProblem:[NSString stringWithFormat:@"%@: %@", message, info]];
+    return;
+  }
+  NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
+  [alert setMessageText:message];
+  [alert setInformativeText:info];
+  if ([alert runModal] == NSAlertFirstButtonReturn) {
+    SlateLogger(@"User selected exit");
+    [NSApp terminate:nil];
+  }
 }
 
 - (NSString *)stripComments:(NSString *)line {
@@ -232,20 +265,17 @@ static SlateConfig *_instance = nil;
   NSEnumerator *e = [lines objectEnumerator];
   NSString *line = [e nextObject];
   while (line) {
+    [checker beginLine];
     line = [self stripComments:line];
     if (line == nil || [line length] == 0) { line = [e nextObject]; continue; }
     @try {
       line = [self replaceAliases:line];
     } @catch (NSException *ex) {
-      SlateLogger(@"   ERROR %@",[ex name]);
-      NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-      [alert setMessageText:[ex name]];
-      [alert setInformativeText:[ex reason]];
-      if ([alert runModal] == NSAlertFirstButtonReturn) {
-        SlateLogger(@"User selected exit");
-        [NSApp terminate:nil];
-      }
+      [self reportError:[ex name] info:[ex reason]];
+      // The line would only cause more errors
+      if (checker != nil) { line = [e nextObject]; continue; }
     }
+    [checker didReadLine:line];
     NSMutableArray *tokens = [[NSMutableArray alloc] initWithCapacity:10];
     [StringTokenizer tokenize:line into:tokens];
     if ([tokens count] >= 3 && [[tokens objectAtIndex:0] isEqualToString:CONFIG]) {
@@ -254,14 +284,7 @@ static SlateConfig *_instance = nil;
       NSArray *splitKey = [[tokens objectAtIndex:1] componentsSeparatedByString:@":"];
       NSString *key = [splitKey count] > 1 ? [splitKey objectAtIndex:0] : [tokens objectAtIndex:1];
       if ([configs objectForKey:key] == nil) {
-        SlateLogger(@"   ERROR Unrecognized config '%@'",[tokens objectAtIndex:1]);
-        NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-        [alert setMessageText:[NSString stringWithFormat:@"Unrecognized Config '%@'",[tokens objectAtIndex:1]]];
-        [alert setInformativeText:line];
-        if ([alert runModal] == NSAlertFirstButtonReturn) {
-          SlateLogger(@"User selected exit");
-          [NSApp terminate:nil];
-        }
+        [self reportError:[NSString stringWithFormat:@"Unrecognized Config '%@'",[tokens objectAtIndex:1]] info:line];
       } else {
         if ([splitKey count] > 1 && [[splitKey objectAtIndex:1] length] > 2) {
           NSString *appName = [[splitKey objectAtIndex:1] substringWithRange:NSMakeRange(1, [[splitKey objectAtIndex:1] length] - 2)];
@@ -280,15 +303,9 @@ static SlateConfig *_instance = nil;
         SlateLogger(@"  LoadingB: %@",line);
         Binding *bind = [[Binding alloc] initWithString:line];
         [self addBinding:bind];
+        [checker didLoadBinding:bind];
       } @catch (NSException *ex) {
-        SlateLogger(@"   ERROR %@",[ex name]);
-        NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-        [alert setMessageText:[ex name]];
-        [alert setInformativeText:[ex reason]];
-        if ([alert runModal] == NSAlertFirstButtonReturn) {
-          SlateLogger(@"User selected exit");
-          [NSApp terminate:nil];
-        }
+        [self reportError:[ex name] info:[ex reason]];
       }
     } else if ([tokens count] >= 4 && [[tokens objectAtIndex:0] isEqualToString:LAYOUT]) {
       // layout <name> <app name> <op+params> (| <op+params>)*
@@ -302,42 +319,23 @@ static SlateConfig *_instance = nil;
           [layout addWithString:line];
           SlateLogger(@"  LoadingL: %@",line);
         }
+        [checker didLoadLayoutLine:line];
       } @catch (NSException *ex) {
-        SlateLogger(@"   ERROR %@",[ex name]);
-        NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-        [alert setMessageText:[ex name]];
-        [alert setInformativeText:[ex reason]];
-        if ([alert runModal] == NSAlertFirstButtonReturn) {
-          SlateLogger(@"User selected exit");
-          [NSApp terminate:nil];
-        }
+        [self reportError:[ex name] info:[ex reason]];
       }
     } else if ([tokens count] >= 3 && [[tokens objectAtIndex:0] isEqualToString:DEFAULT]) {
       // default <name> <screen-setup>
       @try {
         ScreenState *state = [[ScreenState alloc] initWithString:line];
         if (state == nil) {
-          SlateLogger(@"   ERROR Loading default layout");
-          NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-          [alert setMessageText:@"Error loading default layout"];
-          [alert setInformativeText:line];
-          if ([alert runModal] == NSAlertFirstButtonReturn) {
-            SlateLogger(@"User selected exit");
-            [NSApp terminate:nil];
-          }
+          [self reportError:@"Error loading default layout" info:line];
         } else {
           [defaultLayouts addObject:state];
+          [checker didLoadDefault:state];
           SlateLogger(@"  LoadingDL: %@",line);
         }
       } @catch (NSException *ex) {
-        SlateLogger(@"   ERROR %@",[ex name]);
-        NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-        [alert setMessageText:[ex name]];
-        [alert setInformativeText:[ex reason]];
-        if ([alert runModal] == NSAlertFirstButtonReturn) {
-          SlateLogger(@"User selected exit");
-          [NSApp terminate:nil];
-        }
+        [self reportError:[ex name] info:[ex reason]];
       }
     } else if ([tokens count] >= 3 && [[tokens objectAtIndex:0] isEqualToString:ALIAS]) {
       // alias <name> <value>
@@ -345,14 +343,7 @@ static SlateConfig *_instance = nil;
         [self addAlias:line];
         SlateLogger(@"  LoadingA: %@",line);
       } @catch (NSException *ex) {
-        SlateLogger(@"   ERROR %@",[ex name]);
-        NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-        [alert setMessageText:[ex name]];
-        [alert setInformativeText:[ex reason]];
-        if ([alert runModal] == NSAlertFirstButtonReturn) {
-          SlateLogger(@"User selected exit");
-          [NSApp terminate:nil];
-        }
+        [self reportError:[ex name] info:[ex reason]];
       }
     } else if ([tokens count] >= 2 && [[tokens objectAtIndex:0] isEqualToString:SOURCE]) {
       // source filename optional:if_exists
@@ -361,16 +352,11 @@ static SlateConfig *_instance = nil;
         if ([tokens count] >= 3 && [[tokens objectAtIndex:2] isEqualToString:IF_EXISTS]) {
           SlateLogger(@"   Could not find file '%@' but that's ok. User specified if_exists.",[tokens objectAtIndex:1]);
         } else {
-          SlateLogger(@"   ERROR Sourcing file '%@'",[tokens objectAtIndex:1]);
-          NSAlert *alert = [SlateConfig warningAlertWithKeyEquivalents: [NSArray arrayWithObjects:@"Quit", @"Skip", nil]];
-          [alert setMessageText:[NSString stringWithFormat:@"ERROR Sourcing file '%@'",[tokens objectAtIndex:1]]];
-          [alert setInformativeText:@"I dunno. Figure it out."];
-          if ([alert runModal] == NSAlertFirstButtonReturn) {
-            SlateLogger(@"User selected exit");
-            [NSApp terminate:nil];
-          }
+          [self reportError:[NSString stringWithFormat:@"ERROR Sourcing file '%@'",[tokens objectAtIndex:1]] info:@"Check that the file exists and can be read."];
         }
       }
+    } else {
+      [checker didIgnoreLine:line directive:[tokens objectAtIndex:0]];
     }
     line = [e nextObject];
   }

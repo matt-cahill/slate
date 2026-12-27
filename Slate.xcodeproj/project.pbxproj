@@ -11,6 +11,7 @@
 		5A1E00000000000000B00302 /* TestCornerOperation.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00301 /* TestCornerOperation.m */; };
 		5A1E00000000000000B00202 /* TestPushOperation.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00201 /* TestPushOperation.m */; };
 		5A1E00000000000000B00102 /* TestSlateConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00101 /* TestSlateConfig.m */; };
+		5A1E00000000000000B00505 /* TestConfigChecker.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00504 /* TestConfigChecker.m */; };
 		5A1E00000000000000B00002 /* TestScreenWrapper.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00001 /* TestScreenWrapper.m */; };
 		5A1E0000000000000000F003 /* TestJSConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0000000000000000F002 /* TestJSConfig.m */; };
 		3AA7D09116A6ED1200C81A67 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3AA7D09016A6ED1200C81A67 /* WebKit.framework */; };
@@ -93,6 +94,7 @@
 		47C4A2B91384E8890066B6DE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 47C4A2B71384E8890066B6DE /* InfoPlist.strings */; };
 		47C4A2C81384E8B10066B6DE /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 47C4A2C71384E8B10066B6DE /* Carbon.framework */; };
 		47C4A2CB1384EA510066B6DE /* SlateConfig.m in Sources */ = {isa = PBXBuildFile; fileRef = 47C4A2CA1384EA510066B6DE /* SlateConfig.m */; };
+		5A1E00000000000000B00503 /* ConfigChecker.m in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E00000000000000B00502 /* ConfigChecker.m */; };
 		47C4A2CE1384F26A0066B6DE /* Binding.m in Sources */ = {isa = PBXBuildFile; fileRef = 47C4A2CD1384F26A0066B6DE /* Binding.m */; };
 		47C4A2D11384F3E10066B6DE /* Operation.m in Sources */ = {isa = PBXBuildFile; fileRef = 47C4A2D01384F3E10066B6DE /* Operation.m */; };
 		47C4A2D41384F4A60066B6DE /* MoveOperation.m in Sources */ = {isa = PBXBuildFile; fileRef = 47C4A2D31384F4A60066B6DE /* MoveOperation.m */; };
@@ -117,6 +119,7 @@
 		5A1E00000000000000B00301 /* TestCornerOperation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestCornerOperation.m; sourceTree = "<group>"; };
 		5A1E00000000000000B00201 /* TestPushOperation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestPushOperation.m; sourceTree = "<group>"; };
 		5A1E00000000000000B00101 /* TestSlateConfig.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestSlateConfig.m; sourceTree = "<group>"; };
+		5A1E00000000000000B00504 /* TestConfigChecker.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestConfigChecker.m; sourceTree = "<group>"; };
 		5A1E00000000000000B00001 /* TestScreenWrapper.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestScreenWrapper.m; sourceTree = "<group>"; };
 		5A1E0000000000000000F001 /* TestJSConfig.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TestJSConfig.h; sourceTree = "<group>"; };
 		5A1E0000000000000000F002 /* TestJSConfig.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TestJSConfig.m; sourceTree = "<group>"; };
@@ -273,6 +276,8 @@
 		47C4A2C71384E8B10066B6DE /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
 		47C4A2C91384EA510066B6DE /* SlateConfig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SlateConfig.h; sourceTree = "<group>"; };
 		47C4A2CA1384EA510066B6DE /* SlateConfig.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = SlateConfig.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
+		5A1E00000000000000B00501 /* ConfigChecker.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ConfigChecker.h; sourceTree = "<group>"; };
+		5A1E00000000000000B00502 /* ConfigChecker.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ConfigChecker.m; sourceTree = "<group>"; };
 		47C4A2CC1384F26A0066B6DE /* Binding.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Binding.h; sourceTree = "<group>"; };
 		47C4A2CD1384F26A0066B6DE /* Binding.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = Binding.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
 		47C4A2CF1384F3E10066B6DE /* Operation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = Operation.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
@@ -363,6 +368,7 @@
 				5A1E00000000000000B00301 /* TestCornerOperation.m */,
 				5A1E00000000000000B00201 /* TestPushOperation.m */,
 				5A1E00000000000000B00101 /* TestSlateConfig.m */,
+				5A1E00000000000000B00504 /* TestConfigChecker.m */,
 				5A1E00000000000000B00001 /* TestScreenWrapper.m */,
 				3BA1BA6C162F51760026774E /* TestShellUtils.h */,
 				3BA1BA6D162F51760026774E /* TestShellUtils.m */,
@@ -405,6 +411,8 @@
 				3B40AC2013A73530006C9A5C /* Layout.m */,
 				47C4A2C91384EA510066B6DE /* SlateConfig.h */,
 				47C4A2CA1384EA510066B6DE /* SlateConfig.m */,
+				5A1E00000000000000B00501 /* ConfigChecker.h */,
+				5A1E00000000000000B00502 /* ConfigChecker.m */,
 				3B42D72D13A831E6009103A0 /* ApplicationOptions.h */,
 				3B42D72E13A831E6009103A0 /* ApplicationOptions.m */,
 				3BDDA17B14FDA50C00829D2A /* Snapshot.h */,
@@ -718,6 +726,7 @@
 				47C4A2A11384E8890066B6DE /* main.m in Sources */,
 				47C4A2A71384E8890066B6DE /* SlateAppDelegate.m in Sources */,
 				47C4A2CB1384EA510066B6DE /* SlateConfig.m in Sources */,
+				5A1E00000000000000B00503 /* ConfigChecker.m in Sources */,
 				47C4A2CE1384F26A0066B6DE /* Binding.m in Sources */,
 				47C4A2D11384F3E10066B6DE /* Operation.m in Sources */,
 				47C4A2D41384F4A60066B6DE /* MoveOperation.m in Sources */,
@@ -792,6 +801,7 @@
 				5A1E00000000000000B00302 /* TestCornerOperation.m in Sources */,
 				5A1E00000000000000B00202 /* TestPushOperation.m in Sources */,
 				5A1E00000000000000B00102 /* TestSlateConfig.m in Sources */,
+				5A1E00000000000000B00505 /* TestConfigChecker.m in Sources */,
 				5A1E00000000000000B00002 /* TestScreenWrapper.m in Sources */,
 				3BA1BA62162DDFEF0026774E /* TestExpressionPoint.m in Sources */,
 				3BA1BA65162E01A30026774E /* TestStringTokenizer.m in Sources */,

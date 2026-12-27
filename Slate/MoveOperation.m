@@ -122,6 +122,12 @@
   NSRect cWindowRect = NSMakeRect(cTopLeft.x, cTopLeft.y, cSize.width, cSize.height);
   NSSize nSize = [self getDimensionsWithCurrentWindowRect:cWindowRect screenWrapper:sw];
   [self getTopLeftWithCurrentWindowRect:cWindowRect newSize:nSize screenWrapper:sw];
+  if ([[SlateConfig getInstance] checker] != nil && ![sw screenExists:[self screenId]]) {
+    // The calls above skip the expressions if the screen is not connected, so check them against the main screen
+    NSDictionary *values = [sw getScreenAndWindowValues:ID_MAIN_SCREEN window:cWindowRect newSize:cSize];
+    [dimensions getSizeWithDict:values];
+    [topLeft getPointWithDict:values];
+  }
   return YES;
 }
 

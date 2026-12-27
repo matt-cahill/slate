@@ -22,6 +22,7 @@
 #import "Snapshot.h"
 
 @class Binding;
+@class ConfigChecker;
 
 @interface SlateConfig : NSObject {
 @private
@@ -44,9 +45,11 @@
 @property NSMutableArray *defaultLayouts;
 @property NSMutableDictionary *aliases;
 @property NSMutableDictionary *snapshots;
+@property ConfigChecker *checker; // only set during --check-config
 
 + (SlateConfig *)getInstance;
 + (NSAlert *)warningAlertWithKeyEquivalents:(NSArray *)titles;
+- (void)reset;
 - (BOOL)load;
 - (BOOL)loadConfigFileWithPath:(NSString *)file;
 - (BOOL)addLayout:(NSString *)name dict:(NSDictionary *)dict;
