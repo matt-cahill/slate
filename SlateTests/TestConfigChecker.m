@@ -82,6 +82,10 @@
   [self assertLines:@[@"bind a:ctrl"] failAt:1 with:@"Incomplete 'bind'"];
 }
 
+- (void)testMissingParameter {
+  [self assertLines:@[@"bind a:ctrl nudge +5"] failAt:1 with:@"Invalid Parameters"];
+}
+
 - (void)testUnknownNames {
   [self assertLines:@[@"config nosetting true"] failAt:1 with:@"nosetting"];
   [self assertLines:@[@"bind a:ctrl move ${where} 100;100"] failAt:1 with:@"Unrecognized Alias"];
