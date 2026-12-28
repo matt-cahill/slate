@@ -1,5 +1,8 @@
 # This is the default .slate file.
 # If no ~/.slate file exists this is the file that will be used.
+#
+# After editing, check this file by running:
+# /Applications/Slate.app/Contents/MacOS/Slate --check-config ~/.slate
 
 config defaultToCurrentScreen true
 config nudgePercentOf screenSize

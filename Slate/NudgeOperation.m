@@ -75,7 +75,7 @@
   NSMutableArray *tokens = [[NSMutableArray alloc] initWithCapacity:10];
   [StringTokenizer tokenize:nudgeOperation into:tokens];
 
-  if ([tokens count] < 2) {
+  if ([tokens count] < 3) {
     SlateLogger(@"ERROR: Invalid Parameters '%@'", nudgeOperation);
     @throw([NSException exceptionWithName:@"Invalid Parameters" reason:[NSString stringWithFormat:@"Invalid Parameters in '%@'. Nudge operations require the following format: 'nudge x y'", nudgeOperation] userInfo:nil]);
   }

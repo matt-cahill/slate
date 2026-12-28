@@ -57,6 +57,26 @@ Allow access once more after you switch from an ad-hoc build. To see how a build
 
 Slate is configured using a ".slate" file in the current user's home directory. Configuration is loaded upon running Slate. To apply config changes, use "Relaunch and Load Config" in the status menu or bind the `relaunch` operation.
 
+### Checking a config file ###
+
+To check a `.slate` file without loading it, run:
+
+    /Applications/Slate.app/Contents/MacOS/Slate --check-config ~/.slate
+
+It lists every problem as `file:line: message` and exits with 0 if there are none, 1 if there are problems, or 2 if the check could not run. No keys are bound, no windows move, and it can run while Slate is open. Besides the errors Slate shows when it loads a config, it reports:
+
+* lines that Slate silently ignores, such as a misspelled directive or a missing part
+* two bindings on the same shortcut
+* invalid expressions in layouts that are not bound, and for screens that are not connected
+* a `default` that names neither a layout nor a snapshot
+
+It does not check `.slate.js` files, because that would run their code, or whether another app already uses a shortcut. `--help` shows the options.
+
+If you let an AI model edit your config, put this at the top of the file so that it knows about the check:
+
+    # After editing, check this file by running:
+    # /Applications/Slate.app/Contents/MacOS/Slate --check-config ~/.slate
+
 **Note:** If no ".slate" file exists in the current user's home directory, the [default config file](https://github.com/jigish/slate/blob/master/Slate/default.slate) will be used.
 
 Configuration is split into the following directives:
