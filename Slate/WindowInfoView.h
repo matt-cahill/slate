@@ -24,4 +24,6 @@
   NSDate *lastDraw;
 }
 - (void)genText;
+// The text this view shows. Needs Accessibility access and may only be used once Slate has started.
++ (NSString *)currentText;
 @end
