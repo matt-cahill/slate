@@ -22,6 +22,7 @@ Fixed:
 - Possible crashes when macOS refuses Slate's keyboard event tap or an app observer.
 - `.slate.js`: function bindings keep working after WebKit's first page load, and shell commands that wait no longer break the config's JavaScript context.
 - `push left bar-resize:EXPR` works when EXPR contains a comma (e.g. `min({screenSizeX/2,800})`).
+- `Relaunch and Load Config` and the `relaunch` operation could quit Slate without opening it again.
 
 ## 1.0.25
 

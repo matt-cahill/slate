@@ -62,9 +62,12 @@ static EventHandlerRef modifiersEvent;
 }
 
 - (IBAction)relaunch {
-  // A detached shell waits for this process to exit, then reopens the app bundle. The PID and bundle path are
+  // A detached shell waits for this process to exit, then opens the app bundle. The PID and bundle path are
   // passed as positional arguments ($1, $2), never interpolated into the script.
-  NSString *script = @"while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.1; done; exec /usr/bin/open \"$2\"";
+  // macOS can list Slate as running for a moment after the process is gone. A plain open would then ask the old copy to
+  // come forward and fail, so -n always starts a new one. If that fails too, try again for about 5 seconds.
+  NSString *script = @"while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.1; done; "
+                      "n=0; until /usr/bin/open -n \"$2\"; do n=$((n+1)); [ $n -ge 20 ] && exit 1; /bin/sleep 0.25; done";
   NSString *pid = [NSString stringWithFormat:@"%d", [[NSProcessInfo processInfo] processIdentifier]];
   NSTask *task = [[NSTask alloc] init];
   [task setExecutableURL:[NSURL fileURLWithPath:@"/bin/sh"]];
