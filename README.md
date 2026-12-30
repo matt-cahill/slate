@@ -77,6 +77,16 @@ If you let an AI model edit your config, put this at the top of the file so that
     # After editing, check this file by running:
     # /Applications/Slate.app/Contents/MacOS/Slate --check-config ~/.slate
 
+### Reading the window layout from a script ###
+
+To print what "Current Window Info" in Slate's menu shows, run:
+
+    /Applications/Slate.app/Contents/MacOS/Slate --window-info
+
+It asks the Slate that is already running, so the command itself needs no Accessibility access. It exits with 0 if the text was printed, or with 2 and a message if Slate is not running, is an older version or does not have Accessibility access.
+
+**Privacy:** the text includes window titles. While Slate is running, any program running in your login session can ask for it, even one that macOS does not allow to read window titles itself. It cannot be asked over the network, and it cannot change anything.
+
 **Note:** If no ".slate" file exists in the current user's home directory, the [default config file](https://github.com/jigish/slate/blob/master/Slate/default.slate) will be used.
 
 Configuration is split into the following directives:

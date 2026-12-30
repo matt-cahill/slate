@@ -32,6 +32,8 @@
 #import "SwitchOperation.h"
 #import "RunningApplications.h"
 #import "GridOperation.h"
+#import "WindowInfoPort.h"
+#import "WindowInfoView.h"
 #import <ServiceManagement/ServiceManagement.h>
 
 @implementation SlateAppDelegate
@@ -481,6 +483,8 @@ static BOOL isUnitTestHost(void) {
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
   if (isUnitTestHost()) return;
+  // Before asking for access, so that --window-info can say that access is missing
+  [self startWindowInfoPort];
   if ([AccessibilityWrapper isTrusted]) {
     [self start];
     return;
@@ -497,6 +501,22 @@ static BOOL isUnitTestHost(void) {
                                                       selector:@selector(startIfTrusted:)
                                                       userInfo:nil
                                                        repeats:YES];
+}
+
+- (void)startWindowInfoPort {
+  windowInfoPort = [[WindowInfoPort alloc] initWithName:WINDOW_INFO_PORT_NAME handler:^NSDictionary *{
+    return [self windowInfoReply];
+  }];
+  if (windowInfoPort == nil) NSLog(@"ERROR: Unable to answer --window-info. Is another Slate running?");
+}
+
+- (NSDictionary *)windowInfoReply {
+  if (![AccessibilityWrapper isTrusted]) {
+    return [WindowInfoPort replyWithError:@"Slate is running but does not have Accessibility access. The first item in its menu opens System Settings."];
+  }
+  if (!started) return [WindowInfoPort replyWithError:@"Slate is still starting. Try again in a few seconds."];
+  NSString *note = [AccessibilityWrapper isTrustedForAllApps] ? nil : @"Note: Slate can control only some apps, so windows of other apps are missing.";
+  return [WindowInfoPort replyWithText:[WindowInfoView currentText] note:note];
 }
 
 - (void)startIfTrusted:(NSTimer *)timer {

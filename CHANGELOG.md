@@ -9,6 +9,7 @@ macOS Tahoe refresh (macOS 13+, Universal arm64/x86_64).
 - Slate waits for Accessibility permission and starts by itself once it is granted. On macOS 27.3 and later it explains the System & App Protection Override setting, and its menu says when it can control only some apps.
 - Relaunch restored using a system shell helper.
 - `Slate --check-config [file]` lists the problems in a `.slate` file without loading it. `Slate --help` shows the options.
+- `Slate --window-info` prints the "Current Window Info" text of the running Slate.
 
 Fixed:
 - `down` screen reference targets the screen below instead of screen 0.

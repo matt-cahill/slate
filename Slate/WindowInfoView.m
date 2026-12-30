@@ -44,6 +44,10 @@
 }
 
 - (void)genText {
+  [self setString:[WindowInfoView currentText]];
+}
+
++ (NSString *)currentText {
   SlateLogger(@"WindowInfoView gen text.");
   NSString *text = @"----------------- Screens -----------------\n";
   ScreenWrapper *sw = [[ScreenWrapper alloc] init];
@@ -62,7 +66,11 @@
     // Yes, I am aware that the following blocks are inefficient. Deal with it.
     AXUIElementRef appRef = AXUIElementCreateApplication(appPID);
     CFArrayRef windowsArrRef = [AccessibilityWrapper windowsInApp:appRef];
-    if (!windowsArrRef || CFArrayGetCount(windowsArrRef) == 0) continue;
+    if (!windowsArrRef || CFArrayGetCount(windowsArrRef) == 0) {
+      if (windowsArrRef) CFRelease(windowsArrRef);
+      CFRelease(appRef);
+      continue;
+    }
     CFMutableArrayRef windowsArr = CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, windowsArrRef);
     for (NSInteger i = 0; i < CFArrayGetCount(windowsArr); i++) {
       SlateLogger(@" Printing Window: %@", [AccessibilityWrapper getTitle:CFArrayGetValueAtIndex(windowsArr, i)]);
@@ -76,8 +84,11 @@
       NSPoint tl = [sw convertTopLeftToScreenRelative:badTL screen:badScreenID];
       text = [text stringByAppendingFormat:@"  Window: '%@'\n    Screen ID (Left to Right): %ld\n    Size: (%ld, %ld)\n    Top Left: (screenOriginX+%ld, screenOriginY+%ld)\n", title, screenID, (NSInteger)size.width, (NSInteger)size.height, (NSInteger)tl.x, (NSInteger)tl.y];
     }
+    CFRelease(windowsArr);
+    CFRelease(windowsArrRef);
+    CFRelease(appRef);
   }
-  [self setString:text];
+  return text;
 }
 
 @end

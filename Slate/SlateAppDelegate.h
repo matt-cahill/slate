@@ -28,6 +28,7 @@
 @class HintOperation;
 @class Binding;
 @class GridOperation;
+@class WindowInfoPort;
 
 @interface SlateAppDelegate : NSObject <NSApplicationDelegate, NSMenuDelegate> {
 @private
@@ -42,6 +43,7 @@
   IBOutlet NSTextView *configHelperTextView;
   NSStatusItem *statusItem;
   NSWindowController *windowInfoController;
+  WindowInfoPort *windowInfoPort;
   NSWindowController *configHelperController;
   HintOperation *currentHintOperation;
   GridOperation *currentGridOperation;

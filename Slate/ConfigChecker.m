@@ -25,17 +25,20 @@
 #import "SlateConfig.h"
 
 static NSString *const USAGE =
-    @"Usage: Slate [--check-config [file]] [--help]\n"
+    @"Usage: Slate [--check-config [file]] [--window-info] [--help]\n"
      "\n"
      "Without options, Slate starts as a menu bar app.\n"
      "\n"
      "  --check-config [file]  Check a .slate config file (default: ~/.slate) and list every\n"
      "                         problem as file:line: message. Does not bind keys, move windows\n"
      "                         or affect a running Slate. .slate.js files are not supported.\n"
+     "  --window-info          Print the \"Current Window Info\" of the running Slate: the screens and\n"
+     "                         the title, screen, size and position of every window. Read-only.\n"
      "  --help                 Show this help.\n"
      "\n"
      "Exit status of --check-config: 0 if no problems were found, 1 if there are problems,\n"
      "2 if the check could not run.\n"
+     "Exit status of --window-info: 0 if it was printed, 2 if Slate could not be asked.\n"
      "\n"
      "To apply a changed config, choose \"Relaunch and Load Config\" from Slate's menu.\n";
 
